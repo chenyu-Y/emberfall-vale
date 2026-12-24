@@ -1,28 +1,33 @@
-// Emberfall Vale: entry program for the make.fun open-world game bounty.
-// Node 22, standard library only. Copies game/ and screenshots/ from beside
-// this file into the output directory (/output in the grader;
-// MAKEFUN_OUTPUT_DIR stands in for it locally) and writes dossier.json with
-// the vendored make.fun library, exactly as the kit's starter does.
-//
-// Local check:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Emberfall Vale — hand-in entrypoint. This file only packages the
+// finished game for submission; all gameplay lives under game/.
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
 import { buildDossier, type DossierCaps } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+// Resolve folders relative to this script, not the caller's cwd.
+const projectDir = path.dirname(fileURLToPath(import.meta.url));
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+// The platform names the output folder; /output is the fallback.
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+fs.mkdirSync(outputDir, { recursive: true });
+
+// Stage one project folder into the output tree.
+function stageFolder(name: string): void {
+  fs.cpSync(path.join(projectDir, name), path.join(outputDir, name), {
+    recursive: true,
+  });
 }
 
-// The scorer's caps, as in the kit starter: only text_max_bytes shapes the
-// dossier bytes; the rest mirror the gate's limits.
+// The game is mandatory; screenshots only ride along when present.
+stageFolder('game');
+if (fs.existsSync(path.join(projectDir, 'screenshots'))) {
+  stageFolder('screenshots');
+}
+
+// Size and count limits this entry's dossier is built against.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -31,5 +36,8 @@ const caps: DossierCaps = {
   game_path_max_bytes: 1000,
 };
 
-writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-console.log(`dossier written to ${join(out, 'dossier.json')}`);
+// Describe the staged bundle and leave the dossier beside the game.
+const dossier = buildDossier(outputDir, caps);
+const dossierPath = path.join(outputDir, 'dossier.json');
+fs.writeFileSync(dossierPath, dossier);
+console.log(`Emberfall Vale hand-in staged; dossier at ${dossierPath}`);
